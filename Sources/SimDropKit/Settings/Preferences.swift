@@ -31,6 +31,9 @@ final class Preferences: ObservableObject {
         static let removeAfterDragOut = "removeAfterDragOut"
         static let closeWhenEmpty = "closeWhenEmpty"
         static let shelfOpacity = "shelfOpacity"
+        static let displayStyle = "displayStyle"
+        static let shelfWidth = "shelfWidth"
+        static let panelHeight = "panelHeight"
     }
 
     static let shared = Preferences()
@@ -56,6 +59,21 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(shelfOpacity, forKey: Key.shelfOpacity) }
     }
 
+    /// 浮窗内文件的展示方式：网格 / 列表。
+    @Published var displayStyle: ShelfDisplayStyle {
+        didSet { defaults.set(displayStyle.rawValue, forKey: Key.displayStyle) }
+    }
+
+    /// 浮窗宽度。
+    @Published var shelfWidth: Double {
+        didSet { defaults.set(shelfWidth, forKey: Key.shelfWidth) }
+    }
+
+    /// 浮窗整体最大高度（文件多时内部滚动，不再继续长高）。
+    @Published var panelHeight: Double {
+        didSet { defaults.set(panelHeight, forKey: Key.panelHeight) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -79,8 +97,40 @@ final class Preferences: ObservableObject {
             closeWhenEmpty = defaults.bool(forKey: Key.closeWhenEmpty)
         }
 
-        let storedOpacity = defaults.object(forKey: Key.shelfOpacity) as? Double ?? 0.92
+        let storedOpacity = defaults.object(forKey: Key.shelfOpacity) != nil
+            ? defaults.double(forKey: Key.shelfOpacity)
+            : 0.92
         shelfOpacity = min(max(storedOpacity, 0.6), 1.0)
+
+        if let raw = defaults.string(forKey: Key.displayStyle),
+           let style = ShelfDisplayStyle(rawValue: raw) {
+            displayStyle = style
+        } else {
+            displayStyle = .grid
+        }
+
+        // 用 double(forKey:) 而不是 as? Double：后者读到整数写入的值会返回 nil。
+        let storedWidth = defaults.object(forKey: Key.shelfWidth) != nil
+            ? defaults.double(forKey: Key.shelfWidth)
+            : Double(ShelfLayout.defaultWidth)
+        shelfWidth = min(max(storedWidth, Double(ShelfLayout.minWidth)), Double(ShelfLayout.maxWidth))
+
+        let storedHeight = defaults.object(forKey: Key.panelHeight) != nil
+            ? defaults.double(forKey: Key.panelHeight)
+            : Double(ShelfLayout.defaultPanelHeight)
+        panelHeight = min(
+            max(storedHeight, Double(ShelfLayout.minPanelHeight)),
+            Double(ShelfLayout.maxPanelHeight)
+        )
+    }
+
+    /// 当前设置对应的布局数值。
+    var metrics: ShelfMetrics {
+        ShelfLayout.metrics(
+            style: displayStyle,
+            width: CGFloat(shelfWidth),
+            panelHeight: CGFloat(panelHeight)
+        )
     }
 
     /// 拖拽时是否应该自动弹出浮窗。

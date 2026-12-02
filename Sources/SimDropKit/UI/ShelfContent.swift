@@ -26,6 +26,32 @@ struct FileTile: NSViewRepresentable {
     }
 }
 
+/// 把 `FileRowView` 接入 SwiftUI（列表模式）。
+struct FileRow: NSViewRepresentable {
+    let entry: ShelfEntry
+    var onDragOut: (ShelfEntry) -> Void
+    var onRemove: (ShelfEntry) -> Void
+    var onDragStateChange: (Bool) -> Void
+    var onTap: () -> Void
+
+    func makeNSView(context: Context) -> FileRowView {
+        let view = FileRowView(entry: entry)
+        apply(to: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: FileRowView, context: Context) {
+        apply(to: nsView)
+    }
+
+    private func apply(to view: FileRowView) {
+        view.onDragOutCompleted = onDragOut
+        view.onRemoveRequested = onRemove
+        view.onDragStateChange = onDragStateChange
+        view.onTap = onTap
+    }
+}
+
 /// 浮窗内容。
 struct ShelfContent: View {
     @ObservedObject var model: ShelfModel
@@ -40,8 +66,10 @@ struct ShelfContent: View {
     /// 双击标题栏，回到默认的顶部居中位置。
     var onResetPosition: () -> Void
 
-    private var height: CGFloat {
-        ShelfLayout.panelHeight(for: model.entries.count)
+    private var metrics: ShelfMetrics { settings.metrics }
+
+    private var size: CGSize {
+        metrics.panelSize(for: model.entries.count)
     }
 
     var body: some View {
@@ -53,7 +81,7 @@ struct ShelfContent: View {
             bodyContent
             footer
         }
-        .frame(width: ShelfLayout.width, height: height, alignment: .top)
+        .frame(width: size.width, height: size.height, alignment: .top)
         .background(ShelfSurface(opacity: settings.shelfOpacity))
         .clipShape(RoundedRectangle(cornerRadius: ShelfLayout.cornerRadius, style: .continuous))
         .overlay(
@@ -66,6 +94,9 @@ struct ShelfContent: View {
                 )
         )
         .animation(.easeInOut(duration: 0.16), value: model.isDropTargeted)
+        .animation(.easeInOut(duration: 0.2), value: settings.displayStyle)
+        .animation(.easeInOut(duration: 0.2), value: settings.shelfWidth)
+        .animation(.easeInOut(duration: 0.2), value: settings.panelHeight)
     }
 
     private var header: some View {
@@ -118,58 +149,75 @@ struct ShelfContent: View {
             )
             .frame(width: 18, height: 18)
         }
-        .padding(.horizontal, 14)
-        .frame(height: ShelfLayout.headerHeight)
-        .overlay(alignment: .leading) {
-            // 按住标题区域即可拖动整个浮窗；双击回到顶部居中。
+        .padding(.horizontal, ShelfLayout.horizontalPadding)
+        .frame(maxWidth: .infinity, minHeight: ShelfLayout.headerHeight)
+        // 整条标题栏（除按钮外的所有空白）都能按住拖动浮窗。
+        .background(
             WindowDragArea(
                 onMoved: onMoveEnded,
                 onResetRequested: onResetPosition,
                 onTap: onFocusRequest
             )
-            .frame(width: 132, height: ShelfLayout.headerHeight)
-            .offset(x: 8)
-        }
+        )
     }
 
     @ViewBuilder
     private var bodyContent: some View {
         if model.isEmpty {
             emptyState
-                .frame(height: ShelfLayout.gridHeight(for: 0))
+                .frame(height: metrics.contentHeight(for: 0))
         } else {
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVGrid(
-                    columns: Array(
-                        repeating: GridItem(.fixed(ShelfLayout.tileWidth), spacing: ShelfLayout.tileSpacing),
-                        count: ShelfLayout.columns
-                    ),
-                    spacing: ShelfLayout.tileSpacing
-                ) {
-                    ForEach(model.entries) { entry in
-                        FileTile(
-                            entry: entry,
-                            onDragOut: { completed in
-                                handleDragOut(completed)
-                            },
-                            onRemove: { removed in
-                                model.remove(removed.id)
-                            },
-                            onDragStateChange: { dragging in
-                                model.setDraggingOut(dragging)
-                            },
-                            onTap: onFocusRequest
-                        )
-                        .frame(width: ShelfLayout.tileWidth, height: ShelfLayout.tileHeight)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
-                    }
+                switch metrics.style {
+                case .grid: gridContent
+                case .list: listContent
                 }
-                .padding(.horizontal, ShelfLayout.horizontalPadding)
-                .padding(.vertical, ShelfLayout.verticalPadding)
             }
-            .frame(height: ShelfLayout.gridHeight(for: model.entries.count))
+            .frame(height: metrics.contentHeight(for: model.entries.count))
             .animation(.easeOut(duration: 0.18), value: model.entries.map(\.id))
         }
+    }
+
+    private var gridContent: some View {
+        LazyVGrid(
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: ShelfLayout.tileSpacing),
+                count: metrics.columns
+            ),
+            spacing: ShelfLayout.tileSpacing
+        ) {
+            ForEach(model.entries) { entry in
+                FileTile(
+                    entry: entry,
+                    onDragOut: handleDragOut,
+                    onRemove: { removed in model.remove(removed.id) },
+                    onDragStateChange: { dragging in model.setDraggingOut(dragging) },
+                    onTap: onFocusRequest
+                )
+                .frame(height: ShelfLayout.tileHeight)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+        }
+        .padding(.horizontal, ShelfLayout.horizontalPadding)
+        .padding(.vertical, ShelfLayout.verticalPadding)
+    }
+
+    private var listContent: some View {
+        LazyVStack(spacing: ShelfLayout.listRowSpacing) {
+            ForEach(model.entries) { entry in
+                FileRow(
+                    entry: entry,
+                    onDragOut: handleDragOut,
+                    onRemove: { removed in model.remove(removed.id) },
+                    onDragStateChange: { dragging in model.setDraggingOut(dragging) },
+                    onTap: onFocusRequest
+                )
+                .frame(height: ShelfLayout.listRowHeight)
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, ShelfLayout.horizontalPadding)
+        .padding(.vertical, ShelfLayout.verticalPadding)
     }
 
     private var emptyState: some View {
@@ -195,7 +243,7 @@ struct ShelfContent: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, ShelfLayout.horizontalPadding)
         .frame(height: ShelfLayout.footerHeight)
     }
 

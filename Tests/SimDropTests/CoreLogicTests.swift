@@ -29,29 +29,77 @@ final class AutoClosePolicyTests: XCTestCase {
     }
 }
 
-final class ShelfLayoutTests: XCTestCase {
+final class ShelfMetricsTests: XCTestCase {
+    private func metrics(
+        _ style: ShelfDisplayStyle,
+        width: CGFloat = ShelfLayout.defaultWidth,
+        height: CGFloat = ShelfLayout.defaultPanelHeight
+    ) -> ShelfMetrics {
+        ShelfLayout.metrics(style: style, width: width, panelHeight: height)
+    }
+
+    /// 网格列数随宽度自适应：窄了 2 列，宽了 4 列。
+    func testGridColumnsAdaptToWidth() {
+        XCTAssertEqual(metrics(.grid, width: 320).columns, 2)
+        XCTAssertEqual(metrics(.grid, width: 364).columns, 3)
+        XCTAssertEqual(metrics(.grid, width: 520).columns, 4)
+    }
+
+    func testListUsesSingleColumn() {
+        XCTAssertEqual(metrics(.list).columns, 1)
+    }
+
     func testRowCount() {
-        XCTAssertEqual(ShelfLayout.rowCount(for: 0), 0)
-        XCTAssertEqual(ShelfLayout.rowCount(for: 1), 1)
-        XCTAssertEqual(ShelfLayout.rowCount(for: 3), 1)
-        XCTAssertEqual(ShelfLayout.rowCount(for: 4), 2)
-        XCTAssertEqual(ShelfLayout.rowCount(for: 7), 3)
+        let grid = metrics(.grid)
+        XCTAssertEqual(grid.rowCount(for: 0), 0)
+        XCTAssertEqual(grid.rowCount(for: 3), 1)
+        XCTAssertEqual(grid.rowCount(for: 4), 2)
+        XCTAssertEqual(grid.rowCount(for: 7), 3)
+
+        let list = metrics(.list)
+        XCTAssertEqual(list.rowCount(for: 5), 5)
     }
 
-    func testEmptyPanelUsesEmptyStateHeight() {
-        XCTAssertEqual(ShelfLayout.gridHeight(for: 0), ShelfLayout.emptyStateHeight)
+    /// 列表行高要够大，不能做成 24/28 那种紧凑行。
+    func testListRowHeightIsComfortable() {
+        XCTAssertGreaterThanOrEqual(ShelfLayout.listRowHeight, 48)
     }
 
-    func testHeightGrowsWithEachRow() {
-        let oneRow = ShelfLayout.panelHeight(for: 2)
-        let twoRows = ShelfLayout.panelHeight(for: 5)
-        XCTAssertGreaterThan(twoRows, oneRow)
+    /// 内容再多，浮窗也不会超过用户设置的最大高度。
+    func testPanelHeightStopsAtConfiguredMaximum() {
+        let m = metrics(.grid, height: 420)
+        XCTAssertGreaterThan(m.panelSize(for: 30).height, m.panelSize(for: 3).height)
+        XCTAssertLessThanOrEqual(m.panelSize(for: 30).height, 421)
     }
 
-    /// 超过最大可见行数后高度锁定，靠内部滚动，避免浮窗顶到屏幕底部。
-    func testHeightIsCappedAtMaxRows() {
-        let capped = ShelfLayout.panelHeight(for: ShelfLayout.columns * ShelfLayout.maxVisibleRows)
-        XCTAssertEqual(ShelfLayout.panelHeight(for: 40), capped)
+    func testVisibleRowsAreLimited() {
+        let list = metrics(.list, height: 300)
+        XCTAssertLessThan(list.visibleRows(for: 100), 100)
+        XCTAssertGreaterThanOrEqual(list.visibleRows(for: 100), 1)
+    }
+
+    func testEmptyPanelKeepsEmptyStateHeight() {
+        let m = metrics(.grid)
+        XCTAssertEqual(m.contentHeight(for: 0), ShelfLayout.emptyStateHeight)
+        XCTAssertEqual(
+            m.panelSize(for: 0).height,
+            ShelfLayout.headerHeight + 1 + ShelfLayout.emptyStateHeight + ShelfLayout.footerHeight
+        )
+    }
+
+    func testWidthIsClampedToRange() {
+        XCTAssertEqual(
+            ShelfLayout.metrics(style: .grid, width: 100, panelHeight: 420).width,
+            ShelfLayout.minWidth
+        )
+        XCTAssertEqual(
+            ShelfLayout.metrics(style: .grid, width: 9999, panelHeight: 420).width,
+            ShelfLayout.maxWidth
+        )
+        XCTAssertEqual(
+            ShelfLayout.metrics(style: .grid, width: 364, panelHeight: 9999).panelHeight,
+            ShelfLayout.maxPanelHeight
+        )
     }
 }
 
@@ -173,6 +221,27 @@ final class PreferencesTests: XCTestCase {
         XCTAssertFalse(second.autoShowsWhileDragging)
         XCTAssertFalse(second.removeAfterDragOut)
         XCTAssertFalse(second.closeWhenEmpty)
+    }
+
+    func testDisplayAndSizeDefaults() {
+        let settings = Preferences(defaults: makeDefaults())
+        XCTAssertEqual(settings.displayStyle, .grid)
+        XCTAssertEqual(settings.shelfWidth, Double(ShelfLayout.defaultWidth))
+        XCTAssertEqual(settings.panelHeight, Double(ShelfLayout.defaultPanelHeight))
+    }
+
+    func testDisplayAndSizePersist() {
+        let defaults = makeDefaults()
+        let first = Preferences(defaults: defaults)
+        first.displayStyle = .list
+        first.shelfWidth = 480
+        first.panelHeight = 600
+
+        let second = Preferences(defaults: defaults)
+        XCTAssertEqual(second.displayStyle, .list)
+        XCTAssertEqual(second.shelfWidth, 480)
+        XCTAssertEqual(second.panelHeight, 600)
+        XCTAssertEqual(second.metrics.style, .list)
     }
 
     func testOpacityIsClamped() {

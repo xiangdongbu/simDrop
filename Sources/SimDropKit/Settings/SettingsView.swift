@@ -5,52 +5,86 @@ struct SettingsView: View {
 
     /// 固定尺寸：让窗口控制器不用去猜 SwiftUI 的自适应高度，
     /// 也避免不同字号下内容被裁掉。
-    static let contentSize = CGSize(width: 460, height: 540)
+    static let contentSize = CGSize(width: 480, height: 700)
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 18) {
-            header
+            VStack(alignment: .leading, spacing: 16) {
+                header
 
-            group("浮窗出现方式") {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(ActivationMode.allCases) { mode in
-                        optionRow(mode)
+                group("浮窗出现方式") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(ActivationMode.allCases) { mode in
+                            optionRow(mode)
+                        }
                     }
                 }
-            }
 
-            group("拖出与关闭") {
-                VStack(alignment: .leading, spacing: 12) {
-                    toggleRow(
-                        title: "拖出文件后从浮窗移除",
-                        detail: "关掉后，文件被拖到目标位置也仍留在浮窗里，直到你手动移除。",
-                        isOn: $settings.removeAfterDragOut
-                    )
-                    toggleRow(
-                        title: "浮窗为空时自动关闭",
-                        detail: "最后一个文件被拖走或移除后，浮窗自动收起，不留空壳。",
-                        isOn: $settings.closeWhenEmpty
+                group("展示方式") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("", selection: $settings.displayStyle) {
+                            ForEach(ShelfDisplayStyle.allCases) { style in
+                                Text(style.title).tag(style)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+
+                        Text(settings.displayStyle.detail)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                group("尺寸") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        sliderRow(
+                            title: "宽度",
+                            value: $settings.shelfWidth,
+                            range: Double(ShelfLayout.minWidth)...Double(ShelfLayout.maxWidth),
+                            unit: "pt"
+                        )
+                        sliderRow(
+                            title: "最大高度",
+                            value: $settings.panelHeight,
+                            range: Double(ShelfLayout.minPanelHeight)...Double(ShelfLayout.maxPanelHeight),
+                            unit: "pt"
+                        )
+                        Text("文件多到放不下时，浮窗内部滚动，不会继续长高。")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+
+                group("拖出与关闭") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        toggleRow(
+                            title: "拖出文件后从浮窗移除",
+                            detail: "关掉后，文件被拖到目标位置也仍留在浮窗里，直到你手动移除。",
+                            isOn: $settings.removeAfterDragOut
+                        )
+                        toggleRow(
+                            title: "浮窗为空时自动关闭",
+                            detail: "最后一个文件被拖走或移除后，浮窗自动收起，不留空壳。",
+                            isOn: $settings.closeWhenEmpty
+                        )
+                    }
+                }
+
+                group("外观") {
+                    sliderRow(
+                        title: "背景不透明度",
+                        value: $settings.shelfOpacity,
+                        range: 0.6...1.0,
+                        unit: "%",
+                        scale: 100
                     )
                 }
-            }
 
-            group("外观") {
-                HStack(spacing: 10) {
-                    Text("背景不透明度")
-                        .font(.system(size: 12))
-                    Slider(value: $settings.shelfOpacity, in: 0.6...1.0)
-                        .frame(width: 160)
-                    Text(String(format: "%.0f%%", settings.shelfOpacity * 100))
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, alignment: .trailing)
-                }
-            }
+                Divider()
 
-            Divider()
-
-            footer
+                footer
             }
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,6 +148,25 @@ struct SettingsView: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
+        }
+    }
+
+    private func sliderRow(
+        title: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        unit: String,
+        scale: Double = 1
+    ) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 12))
+                .frame(width: 74, alignment: .leading)
+            Slider(value: value, in: range)
+            Text("\(Int((value.wrappedValue * scale).rounded()))\(unit)")
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(width: 48, alignment: .trailing)
         }
     }
 

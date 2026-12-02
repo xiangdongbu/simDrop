@@ -27,7 +27,7 @@ final class ShelfWindowController {
         self.settings = settings
         self.panel = ShelfPanel()
 
-        let initialSize = ShelfLayout.panelSize(for: 0)
+        let initialSize = settings.metrics.panelSize(for: 0)
         let placeholder = ShelfContent(
             model: model,
             settings: settings,
@@ -66,6 +66,16 @@ final class ShelfWindowController {
         container.onDragTargetChange = { [weak self] targeted in
             self?.model.isDropTargeted = targeted
         }
+
+        // 展示方式、宽度、高度变化后立刻重排（面板可见时）。
+        Publishers.Merge3(
+            settings.$displayStyle.map { _ in () },
+            settings.$shelfWidth.map { _ in () },
+            settings.$panelHeight.map { _ in () }
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] in self?.refreshFrame() }
+        .store(in: &cancellables)
 
         model.$entries
             .dropFirst()
@@ -165,9 +175,13 @@ final class ShelfWindowController {
         guard panel.isVisible else { return }
         guard let screen = panel.screen ?? NSScreen.main else { return }
 
-        let size = ShelfLayout.panelSize(for: model.entries.count)
+        let size = settings.metrics.panelSize(for: model.entries.count)
         // 内容变多时向下生长，顶部边缘保持不动，避免浮窗"跳"一下。
         var origin = NSPoint(x: panel.frame.origin.x, y: panel.frame.maxY - size.height)
+        // 用户没手动摆过位置时，宽度变化后保持水平居中。
+        if savedOrigin == nil {
+            origin.x = screen.visibleFrame.midX - size.width / 2
+        }
         origin = clamp(origin, size: size, on: screen)
 
         let target = NSRect(origin: origin, size: size)
@@ -215,7 +229,8 @@ final class ShelfWindowController {
 
     /// 计算浮窗的目标 frame：优先用用户记住的位置，否则退回顶部居中。
     private func targetFrame(for count: Int, fallbackScreen: NSScreen) -> NSRect {
-        let size = ShelfLayout.panelSize(for: count)
+        let metrics = settings.metrics
+        let size = metrics.panelSize(for: count)
         if let saved = savedOrigin {
             // 记住的位置可能在另一块屏上：跟到那块屏去。
             if let host = screen(containing: saved, size: size) {
@@ -223,7 +238,7 @@ final class ShelfWindowController {
                 return NSRect(origin: origin, size: size)
             }
         }
-        return ShelfLayout.panelFrame(for: count, on: fallbackScreen)
+        return metrics.panelFrame(for: count, on: fallbackScreen)
     }
 
     private func screen(containing origin: NSPoint, size: NSSize) -> NSScreen? {
@@ -248,8 +263,9 @@ final class ShelfWindowController {
     private func resetPosition() {
         savedOrigin = nil
         guard panel.isVisible, let screen = panel.screen ?? NSScreen.main else { return }
-        let size = ShelfLayout.panelSize(for: model.entries.count)
-        let frame = ShelfLayout.panelFrame(for: model.entries.count, on: screen)
+        let metrics = settings.metrics
+        let size = metrics.panelSize(for: model.entries.count)
+        let frame = metrics.panelFrame(for: model.entries.count, on: screen)
         panel.setFrame(NSRect(origin: frame.origin, size: size), display: true)
     }
 

@@ -10,7 +10,7 @@ final class ShelfPanel: NSPanel {
 
     init() {
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: ShelfLayout.width, height: 200),
+            contentRect: NSRect(x: 0, y: 0, width: ShelfLayout.defaultWidth, height: 200),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false

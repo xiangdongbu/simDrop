@@ -150,6 +150,18 @@ final class WindowDragHandleView: NSView {
         addCursorRect(bounds, cursor: .openHand)
     }
 
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        // 排查"拖动区域到底覆盖到哪里"时用：SIMDROP_DEBUG_DRAG=1 会把它染红。
+        if ProcessInfo.processInfo.environment["SIMDROP_DEBUG_DRAG"] != nil {
+            wantsLayer = true
+            layer?.backgroundColor = NSColor.systemRed.withAlphaComponent(0.35).cgColor
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         // 双击标题栏回到默认位置。
