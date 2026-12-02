@@ -25,12 +25,8 @@ final class MenuBarController: NSObject {
         super.init()
 
         if let button = statusItem.button {
-            let image = NSImage(
-                systemSymbolName: "tray.and.arrow.down.fill",
-                accessibilityDescription: "simDrop 暂存区"
-            )
-            image?.isTemplate = true
-            button.image = image
+            button.image = MenuBarIcon.make()
+            button.imagePosition = .imageOnly
             button.toolTip = "simDrop · 拖动文件时自动出现（⌃⌥D 手动调出）"
         }
 

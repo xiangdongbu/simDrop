@@ -54,13 +54,9 @@ simDrop 改成轮询两个**无需任何授权**的公开 API（`NSEvent.pressed
 
 ## 安装
 
-### 方式一：下载 dmg（推荐）
+### 方式一：一条命令构建并安装（推荐）
 
-1. 打开 [Releases](https://github.com/xiangdongbu/simDrop/releases) 页面，下载最新的 `simDrop.dmg`。
-2. 双击打开，把 **simDrop** 拖进 **应用程序** 文件夹。
-3. 从「应用程序」里双击启动。
-
-### 方式二：用安装脚本
+需要先装好 Xcode 或 Command Line Tools（`xcode-select --install`，一般开发机都有）。
 
 ```sh
 git clone https://github.com/xiangdongbu/simDrop.git
@@ -68,19 +64,19 @@ cd simDrop
 ./scripts/install.sh
 ```
 
-脚本会构建并拷贝到 `/Applications`，然后启动。
+脚本会自动完成：编译（arm64 + x86_64 通用二进制）→ 打包成 `simDrop.app` → 拷贝到 `/Applications` → 启动。全程无第三方依赖。
 
-### 方式三：自己从源码构建
-
-需要安装 Xcode 或至少 Command Line Tools（`xcode-select --install`）。
+### 方式二：手动构建
 
 ```sh
 git clone https://github.com/xiangdongbu/simDrop.git
 cd simDrop
-./scripts/build.sh          # 生成 dist/simDrop.app（arm64 + x86_64 通用二进制）
-./scripts/build.sh --dmg    # 顺便打一个 dmg
+./scripts/build.sh          # 生成 dist/simDrop.app
+./scripts/build.sh --dmg    # 顺便打一个 dist/simDrop.dmg
 open dist/simDrop.app
 ```
+
+`dist/simDrop.app` 可以直接拖进「应用程序」文件夹，`dist/simDrop.dmg` 可以发给别人。
 
 只想要当前架构、构建更快：
 
@@ -88,7 +84,11 @@ open dist/simDrop.app
 ./scripts/build.sh --native
 ```
 
-> 构建脚本里带了 `--disable-sandbox`，这是因为 SwiftPM 在部分受限环境下编译 manifest 会失败，不影响产物。
+> 构建脚本里带了 `--disable-sandbox`，因为 SwiftPM 在部分受限环境下编译 manifest 会失败，不影响最终产物。
+
+### 关于预编译包
+
+仓库不把 `.app` / `.dmg` 放进 Git（避免二进制污染历史）。如果 [Releases](https://github.com/xiangdongbu/simDrop/releases) 页面提供了构建好的包，可直接下载使用；没有的话按上面两种方式构建，一条命令即可。
 
 ### 首次启动被 macOS 拦下怎么办
 
@@ -142,7 +142,13 @@ xattr -dr com.apple.quarantine /Applications/simDrop.app
 
 ## 设置
 
-菜单栏图标 → **设置…**（或 `⌘,`）：
+打开设置的三个入口：
+
+- 菜单栏图标 → **设置…**
+- 浮窗右上角的 **齿轮** 按钮
+- 系统菜单栏入口均可用的 `⌘,`
+
+可调项：
 
 - **浮窗出现方式**：拖动即出现 / 仅手动调出
 - **拖出后从浮窗移除**：默认开
@@ -150,6 +156,15 @@ xattr -dr com.apple.quarantine /Applications/simDrop.app
 - **背景不透明度**：60% ~ 100%
 
 菜单里也有前三个开关的快捷勾选项。
+
+### 找不到菜单栏图标？
+
+macOS 菜单栏图标一多，新装应用的图标会被挤到 app 菜单和状态区之间的位置，不一定在右边。两个稳妥的入口：
+
+- 按 `⌃⌥D` 调出浮窗，点右上角齿轮进设置；
+- 或者直接拖一个文件，浮窗同样会出来，再点齿轮。
+
+图标本身是「托盘 + 向下箭头」的线条样式，和系统原生的下载类图标接近。
 
 ---
 

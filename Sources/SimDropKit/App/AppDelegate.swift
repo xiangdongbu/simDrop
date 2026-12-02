@@ -21,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.onOpenSettings = { [weak self] in
             self?.settingsWindow.show()
         }
+        // 浮窗 header 上的齿轮，给"找不到菜单栏图标"的场景留一个入口。
+        shelf.onOpenSettings = { [weak self] in
+            self?.settingsWindow.show()
+        }
 
         watcher = DragWatcher()
         watcher.onFileDragBegan = { [weak self] _ in

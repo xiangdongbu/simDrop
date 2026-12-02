@@ -19,6 +19,8 @@ final class ShelfWindowController {
     var isEmpty: Bool { model.entries.isEmpty }
     /// 可见性变化回调（用于菜单栏文案）。
     var onVisibilityChange: ((Bool) -> Void)?
+    /// 浮窗内点击齿轮时打开设置。
+    var onOpenSettings: (() -> Void)?
 
     init(model: ShelfModel, settings: Preferences) {
         self.model = model
@@ -31,7 +33,8 @@ final class ShelfWindowController {
             settings: settings,
             onClose: {},
             onClear: {},
-            onFocusRequest: {}
+            onFocusRequest: {},
+            onOpenSettings: {}
         )
         self.hosting = NSHostingView(rootView: placeholder)
         hosting.sizingOptions = []
@@ -49,7 +52,8 @@ final class ShelfWindowController {
             settings: settings,
             onClose: { [weak self] in self?.dismiss() },
             onClear: { [weak self] in self?.model.clear() },
-            onFocusRequest: { [weak self] in self?.focusPanel() }
+            onFocusRequest: { [weak self] in self?.focusPanel() },
+            onOpenSettings: { [weak self] in self?.onOpenSettings?() }
         )
 
         container.onFilesDropped = { [weak self] urls in

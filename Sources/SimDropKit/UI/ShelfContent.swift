@@ -34,6 +34,7 @@ struct ShelfContent: View {
     var onClose: () -> Void
     var onClear: () -> Void
     var onFocusRequest: () -> Void
+    var onOpenSettings: () -> Void
 
     private var height: CGFloat {
         ShelfLayout.panelHeight(for: model.entries.count)
@@ -95,6 +96,17 @@ struct ShelfContent: View {
                 .buttonStyle(.plain)
                 .help("清空暂存区（不会删除原文件）")
             }
+
+            // 菜单栏图标在系统里可能被挤到不起眼的位置，
+            // 所以浮窗里也留一个设置入口。
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.6))
+                    .frame(width: 18, height: 18)
+            }
+            .buttonStyle(.plain)
+            .help("simDrop 设置")
 
             Button(action: onClose) {
                 Image(systemName: "xmark")
