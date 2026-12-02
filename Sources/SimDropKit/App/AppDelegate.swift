@@ -70,9 +70,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             fflush(stdout)
             NSApp.terminate(nil)
         } else if !settings.showMenuBarIcon {
-            // 菜单栏没有图标，启动后必须给一个看得见的东西，
-            // 否则用户会以为程序没起来（也没地方退出）。
-            settingsWindow.show()
+            // 菜单栏没有图标，启动后给一个看得见的入口，否则用户会以为程序没起来。
+            // 但开机自启（登录后很快就启动）时不要弹：用户已经知道自己设了自启，
+            // 每次都弹一个窗口太打扰。手动双击图标走的是 reopen，不受这里影响。
+            let launchedAtLogin = ProcessInfo.processInfo.systemUptime < 180
+            if !launchedAtLogin {
+                settingsWindow.show()
+            }
         }
     }
 
