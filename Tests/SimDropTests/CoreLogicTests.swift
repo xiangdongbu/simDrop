@@ -244,6 +244,17 @@ final class PreferencesTests: XCTestCase {
         XCTAssertEqual(second.metrics.style, .list)
     }
 
+    func testMenuBarIconVisibleByDefault() {
+        XCTAssertTrue(Preferences(defaults: makeDefaults()).showMenuBarIcon)
+    }
+
+    func testMenuBarIconSettingPersists() {
+        let defaults = makeDefaults()
+        let first = Preferences(defaults: defaults)
+        first.showMenuBarIcon = false
+        XCTAssertFalse(Preferences(defaults: defaults).showMenuBarIcon)
+    }
+
     func testOpacityIsClamped() {
         let defaults = makeDefaults()
         defaults.set(5.0, forKey: Preferences.Key.shelfOpacity)

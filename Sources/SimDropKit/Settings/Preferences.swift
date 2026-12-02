@@ -34,6 +34,7 @@ final class Preferences: ObservableObject {
         static let displayStyle = "displayStyle"
         static let shelfWidth = "shelfWidth"
         static let panelHeight = "panelHeight"
+        static let showMenuBarIcon = "showMenuBarIcon"
     }
 
     static let shared = Preferences()
@@ -72,6 +73,11 @@ final class Preferences: ObservableObject {
     /// 浮窗整体最大高度（文件多时内部滚动，不再继续长高）。
     @Published var panelHeight: Double {
         didSet { defaults.set(panelHeight, forKey: Key.panelHeight) }
+    }
+
+    /// 是否在菜单栏显示图标。
+    @Published var showMenuBarIcon: Bool {
+        didSet { defaults.set(showMenuBarIcon, forKey: Key.showMenuBarIcon) }
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -122,6 +128,11 @@ final class Preferences: ObservableObject {
             max(storedHeight, Double(ShelfLayout.minPanelHeight)),
             Double(ShelfLayout.maxPanelHeight)
         )
+
+        // 默认显示菜单栏图标；只在用户主动关掉后才隐藏。
+        showMenuBarIcon = defaults.object(forKey: Key.showMenuBarIcon) != nil
+            ? defaults.bool(forKey: Key.showMenuBarIcon)
+            : true
     }
 
     /// 当前设置对应的布局数值。

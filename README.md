@@ -183,6 +183,10 @@ defaults delete io.github.xiangdongbu.simdrop shelfOriginY
 - **拖出后从浮窗移除**：默认开
 - **浮窗为空时自动关闭**：默认开
 - **背景不透明度**：60% ~ 100%
+- **在菜单栏显示图标**：默认开。关掉后菜单栏不再占用位置
+
+隐藏菜单栏图标后，仍然可以：按 `⌃⌥D` 调出浮窗 → 点右上角齿轮进设置；
+想退出应用也在设置窗口右下角的「退出 simDrop」。
 
 菜单里也有常用开关的快捷勾选项。
 
@@ -212,7 +216,7 @@ macOS 菜单栏图标一多，新装应用的图标会被挤到 app 菜单和状
 
 ```sh
 swift build              # 编译
-swift test               # 跑单元测试（32 项）
+swift test               # 跑单元测试（34 项）
 ./scripts/build.sh       # 打包成 .app
 swift scripts/make-icon.swift   # 重新生成 AppIcon.icns
 ```

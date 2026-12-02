@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -5,11 +6,11 @@ struct SettingsView: View {
 
     /// 固定尺寸：让窗口控制器不用去猜 SwiftUI 的自适应高度，
     /// 也避免不同字号下内容被裁掉。
-    static let contentSize = CGSize(width: 480, height: 700)
+    static let contentSize = CGSize(width: 480, height: 812)
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 15) {
                 header
 
                 group("浮窗出现方式") {
@@ -73,13 +74,20 @@ struct SettingsView: View {
                 }
 
                 group("外观") {
-                    sliderRow(
-                        title: "背景不透明度",
-                        value: $settings.shelfOpacity,
-                        range: 0.6...1.0,
-                        unit: "%",
-                        scale: 100
-                    )
+                    VStack(alignment: .leading, spacing: 14) {
+                        sliderRow(
+                            title: "背景不透明度",
+                            value: $settings.shelfOpacity,
+                            range: 0.6...1.0,
+                            unit: "%",
+                            scale: 100
+                        )
+                        toggleRow(
+                            title: "在菜单栏显示图标",
+                            detail: "关掉后菜单栏不再占用位置。仍可用 ⌃⌥D 调出浮窗，点右上角齿轮打开这个设置。",
+                            isOn: $settings.showMenuBarIcon
+                        )
+                    }
                 }
 
                 Divider()
@@ -187,14 +195,28 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Label("⌃⌥D 随时调出 / 收起浮窗", systemImage: "command")
-            Label("按住浮窗标题可拖动位置，双击标题回到顶部居中", systemImage: "hand.draw")
-            Label("Esc 关闭浮窗，原文件始终留在原位", systemImage: "delete.left")
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Label("⌃⌥D 调出浮窗 · 双击标题栏回到顶部居中", systemImage: "command")
+                Label("Esc 关闭浮窗，原文件始终留在原位", systemImage: "delete.left")
+            }
+            .font(.system(size: 10.5))
+            .foregroundStyle(.secondary)
+            .labelStyle(TightLabelStyle())
+
+            Spacer(minLength: 0)
+
+            // 隐藏菜单栏图标后就只剩这里能退出应用了。
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                Text("退出 simDrop")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("完全退出 simDrop，暂存区内容会清空（原文件不受影响）")
         }
-        .font(.system(size: 10.5))
-        .foregroundStyle(.secondary)
-        .labelStyle(TightLabelStyle())
     }
 }
 

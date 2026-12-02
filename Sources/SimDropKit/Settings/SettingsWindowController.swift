@@ -32,7 +32,10 @@ final class SettingsWindowController {
     /// 之前用 `window.center()` 会固定跑到主屏，多显示器下用户容易以为"没打开"。
     private func positionOnActiveScreen(_ window: NSWindow) {
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
+        // 优先跟随浮窗所在的屏：用户点齿轮时，浮窗就是 key window，
+        // 这样窗口一定开在他正在看的那块屏幕上。
+        let screen = NSApp.keyWindow?.screen
+            ?? NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
             ?? NSScreen.main
             ?? NSScreen.screens.first
         guard let visible = screen?.visibleFrame else {
