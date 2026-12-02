@@ -58,6 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         } else if CommandLine.arguments.contains("--settings") {
             settingsWindow.show()
+        } else if !settings.showMenuBarIcon {
+            // 菜单栏没有图标，启动后必须给一个看得见的东西，
+            // 否则用户会以为程序没起来（也没地方退出）。
+            settingsWindow.show()
         }
     }
 
@@ -68,6 +72,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         "/System/Applications/Utilities/Terminal.app",
         "/System/Library/CoreServices/Finder.app"
     ].map { URL(fileURLWithPath: $0) }
+
+    /// 用户再次"打开"simDrop 时（访达双击、Spotlight、`open` 命令）响应。
+    ///
+    /// 这是关掉菜单栏图标后最重要的入口：应用在后台跑着，但没有任何窗口，
+    /// 双击图标就能把设置叫出来，进而退出。
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !CommandLine.arguments.contains("--selftest") else { return true }
+        settingsWindow.show()
+        return true
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         watcher?.stop()

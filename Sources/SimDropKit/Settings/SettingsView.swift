@@ -84,7 +84,7 @@ struct SettingsView: View {
                         )
                         toggleRow(
                             title: "在菜单栏显示图标",
-                            detail: "关掉后菜单栏不再占用位置。仍可用 ⌃⌥D 调出浮窗，点右上角齿轮打开这个设置。",
+                            detail: "关掉后菜单栏不再占用位置。之后双击「应用程序」里的 simDrop，或按 ⌃⌥D 调出浮窗点右上角齿轮，都能回到这个设置。",
                             isOn: $settings.showMenuBarIcon
                         )
                     }
