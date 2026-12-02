@@ -34,7 +34,9 @@ final class ShelfWindowController {
             onClose: {},
             onClear: {},
             onFocusRequest: {},
-            onOpenSettings: {}
+            onOpenSettings: {},
+            onMoveEnded: { _ in },
+            onResetPosition: {}
         )
         self.hosting = NSHostingView(rootView: placeholder)
         hosting.sizingOptions = []
@@ -53,7 +55,9 @@ final class ShelfWindowController {
             onClose: { [weak self] in self?.dismiss() },
             onClear: { [weak self] in self?.model.clear() },
             onFocusRequest: { [weak self] in self?.focusPanel() },
-            onOpenSettings: { [weak self] in self?.onOpenSettings?() }
+            onOpenSettings: { [weak self] in self?.onOpenSettings?() },
+            onMoveEnded: { [weak self] origin in self?.handleUserMove(to: origin) },
+            onResetPosition: { [weak self] in self?.resetPosition() }
         )
 
         container.onFilesDropped = { [weak self] urls in
@@ -79,7 +83,7 @@ final class ShelfWindowController {
     func present(on screen: NSScreen? = nil) {
         cancelAutoClose()
         let target = screen ?? screenUnderMouse()
-        let frame = ShelfLayout.panelFrame(for: model.entries.count, on: target)
+        let frame = targetFrame(for: model.entries.count, fallbackScreen: target)
 
         if panel.isVisible {
             panel.setFrame(frame, display: true)
@@ -160,15 +164,93 @@ final class ShelfWindowController {
     private func refreshFrame() {
         guard panel.isVisible else { return }
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        let target = ShelfLayout.panelFrame(for: model.entries.count, on: screen)
-        guard !NSEqualRects(panel.frame, target) else { return }
 
+        let size = ShelfLayout.panelSize(for: model.entries.count)
+        // 内容变多时向下生长，顶部边缘保持不动，避免浮窗"跳"一下。
+        var origin = NSPoint(x: panel.frame.origin.x, y: panel.frame.maxY - size.height)
+        origin = clamp(origin, size: size, on: screen)
+
+        let target = NSRect(origin: origin, size: size)
+        guard !NSEqualRects(panel.frame, target) else { return }
         panel.setFrame(target, display: true)
+
+        // 用户自己摆过位置的话，同步记住新的左下角。
+        if savedOrigin != nil { savedOrigin = origin }
     }
 
     private func focusPanel() {
         guard panel.isVisible else { return }
         panel.makeKey()
+    }
+
+    // MARK: - 位置
+
+    private enum OriginKey {
+        static let x = "shelfOriginX"
+        static let y = "shelfOriginY"
+    }
+
+    /// 用户拖动后记住的位置（左下角，屏幕坐标）。nil 表示用默认的顶部居中。
+    private var savedOrigin: NSPoint? {
+        get {
+            let defaults = UserDefaults.standard
+            guard defaults.object(forKey: OriginKey.x) != nil,
+                  defaults.object(forKey: OriginKey.y) != nil else { return nil }
+            return NSPoint(
+                x: defaults.double(forKey: OriginKey.x),
+                y: defaults.double(forKey: OriginKey.y)
+            )
+        }
+        set {
+            let defaults = UserDefaults.standard
+            guard let newValue else {
+                defaults.removeObject(forKey: OriginKey.x)
+                defaults.removeObject(forKey: OriginKey.y)
+                return
+            }
+            defaults.set(newValue.x, forKey: OriginKey.x)
+            defaults.set(newValue.y, forKey: OriginKey.y)
+        }
+    }
+
+    /// 计算浮窗的目标 frame：优先用用户记住的位置，否则退回顶部居中。
+    private func targetFrame(for count: Int, fallbackScreen: NSScreen) -> NSRect {
+        let size = ShelfLayout.panelSize(for: count)
+        if let saved = savedOrigin {
+            // 记住的位置可能在另一块屏上：跟到那块屏去。
+            if let host = screen(containing: saved, size: size) {
+                let origin = clamp(saved, size: size, on: host)
+                return NSRect(origin: origin, size: size)
+            }
+        }
+        return ShelfLayout.panelFrame(for: count, on: fallbackScreen)
+    }
+
+    private func screen(containing origin: NSPoint, size: NSSize) -> NSScreen? {
+        let center = NSPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
+        return NSScreen.screens.first { NSMouseInRect(center, $0.frame, false) }
+    }
+
+    /// 限制在屏幕可见区域内，避免拖丢或尺寸变化后跑出屏幕。
+    private func clamp(_ origin: NSPoint, size: NSSize, on screen: NSScreen) -> NSPoint {
+        let visible = screen.visibleFrame
+        let x = min(max(origin.x, visible.minX), max(visible.minX, visible.maxX - size.width))
+        let y = min(max(origin.y, visible.minY), max(visible.minY, visible.maxY - size.height))
+        return NSPoint(x: x, y: y)
+    }
+
+    private func handleUserMove(to origin: NSPoint) {
+        guard let screen = panel.screen ?? NSScreen.main else { return }
+        savedOrigin = clamp(origin, size: panel.frame.size, on: screen)
+    }
+
+    /// 双击标题栏：回到默认的顶部居中。
+    private func resetPosition() {
+        savedOrigin = nil
+        guard panel.isVisible, let screen = panel.screen ?? NSScreen.main else { return }
+        let size = ShelfLayout.panelSize(for: model.entries.count)
+        let frame = ShelfLayout.panelFrame(for: model.entries.count, on: screen)
+        panel.setFrame(NSRect(origin: frame.origin, size: size), display: true)
     }
 
     private func screenUnderMouse() -> NSScreen {

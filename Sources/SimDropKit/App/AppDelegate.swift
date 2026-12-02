@@ -56,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: settings,
                 urls: Array(Self.demoURLs.prefix(3))
             )
+        } else if CommandLine.arguments.contains("--settings") {
+            settingsWindow.show()
         }
     }
 

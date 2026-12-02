@@ -1,7 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// 设置窗口。simDrop 是 accessory 应用，需要显式激活才能把窗口带到前台。
+/// 设置窗口。
+///
+/// simDrop 是 accessory 应用（没有 Dock 图标），这类应用把窗口带到前台需要显式
+/// 激活；同时窗口必须保证非零尺寸——之前依赖 SwiftUI 的 `fittingSize` 在未布局时
+/// 会拿到 0，窗口就"打开"成一个看不见的点。这里改用固定尺寸。
 @MainActor
 final class SettingsWindowController {
     private var window: NSWindow?
@@ -14,29 +18,56 @@ final class SettingsWindowController {
     func show() {
         if window == nil { buildWindow() }
         guard let window else { return }
+
         NSApp.activate(ignoringOtherApps: true)
-        window.center()
+        if !window.isVisible {
+            positionOnActiveScreen(window)
+        }
         window.makeKeyAndOrderFront(nil)
+        // accessory 应用偶尔仍会被前台应用盖住，这行保证它一定露出来。
+        window.orderFrontRegardless()
+    }
+
+    /// 开在鼠标所在的那块屏幕上。
+    /// 之前用 `window.center()` 会固定跑到主屏，多显示器下用户容易以为"没打开"。
+    private func positionOnActiveScreen(_ window: NSWindow) {
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        guard let visible = screen?.visibleFrame else {
+            window.center()
+            return
+        }
+        let size = window.frame.size
+        window.setFrameOrigin(
+            NSPoint(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2)
+        )
+    }
+
+    func close() {
+        window?.close()
     }
 
     private func buildWindow() {
+        let size = SettingsView.contentSize
         let hosting = NSHostingView(rootView: SettingsView(settings: settings))
-        hosting.sizingOptions = [.preferredContentSize]
-        let size = hosting.fittingSize
+        hosting.frame = NSRect(origin: .zero, size: size)
 
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable, .fullSizeContentView],
+            styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         window.title = "simDrop 设置"
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.isMovableByWindowBackground = true
         window.contentView = hosting
         window.isReleasedWhenClosed = false
+        window.isMovableByWindowBackground = false
         window.collectionBehavior = [.moveToActiveSpace]
+        window.setContentSize(size)
+        window.center()
+
         self.window = window
     }
 }

@@ -3,8 +3,13 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: Preferences
 
+    /// 固定尺寸：让窗口控制器不用去猜 SwiftUI 的自适应高度，
+    /// 也避免不同字号下内容被裁掉。
+    static let contentSize = CGSize(width: 460, height: 540)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 18) {
             header
 
             group("浮窗出现方式") {
@@ -46,10 +51,11 @@ struct SettingsView: View {
             Divider()
 
             footer
+            }
+            .padding(22)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(22)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: Self.contentSize.width, height: Self.contentSize.height)
     }
 
     private var header: some View {
@@ -130,6 +136,7 @@ struct SettingsView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 5) {
             Label("⌃⌥D 随时调出 / 收起浮窗", systemImage: "command")
+            Label("按住浮窗标题可拖动位置，双击标题回到顶部居中", systemImage: "hand.draw")
             Label("Esc 关闭浮窗，原文件始终留在原位", systemImage: "delete.left")
         }
         .font(.system(size: 10.5))
