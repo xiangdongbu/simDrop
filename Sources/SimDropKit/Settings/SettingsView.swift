@@ -1,0 +1,149 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var settings: Preferences
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            header
+
+            group("浮窗出现方式") {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(ActivationMode.allCases) { mode in
+                        optionRow(mode)
+                    }
+                }
+            }
+
+            group("拖出与关闭") {
+                VStack(alignment: .leading, spacing: 12) {
+                    toggleRow(
+                        title: "拖出文件后从浮窗移除",
+                        detail: "关掉后，文件被拖到目标位置也仍留在浮窗里，直到你手动移除。",
+                        isOn: $settings.removeAfterDragOut
+                    )
+                    toggleRow(
+                        title: "浮窗为空时自动关闭",
+                        detail: "最后一个文件被拖走或移除后，浮窗自动收起，不留空壳。",
+                        isOn: $settings.closeWhenEmpty
+                    )
+                }
+            }
+
+            group("外观") {
+                HStack(spacing: 10) {
+                    Text("背景不透明度")
+                        .font(.system(size: 12))
+                    Slider(value: $settings.shelfOpacity, in: 0.6...1.0)
+                        .frame(width: 160)
+                    Text(String(format: "%.0f%%", settings.shelfOpacity * 100))
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, alignment: .trailing)
+                }
+            }
+
+            Divider()
+
+            footer
+        }
+        .padding(22)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var header: some View {
+        HStack(spacing: 11) {
+            Image(systemName: "tray.and.arrow.down.fill")
+                .font(.system(size: 22))
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("simDrop 设置")
+                    .font(.system(size: 15, weight: .semibold))
+                Text("拖一下，随手放在屏幕顶部")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func optionRow(_ mode: ActivationMode) -> some View {
+        Button {
+            settings.activationMode = mode
+        } label: {
+            HStack(alignment: .top, spacing: 9) {
+                Image(systemName: settings.activationMode == mode ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(settings.activationMode == mode ? Color.accentColor : Color.secondary)
+                    .padding(.top, 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mode.title)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Text(mode.detail)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func toggleRow(title: String, detail: String, isOn: Binding<Bool>) -> some View {
+        HStack(alignment: .top, spacing: 9) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12.5, weight: .medium))
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            Toggle("", isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+    }
+
+    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title.uppercased())
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .tracking(0.6)
+            content()
+                .padding(13)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                )
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Label("⌃⌥D 随时调出 / 收起浮窗", systemImage: "command")
+            Label("Esc 关闭浮窗，原文件始终留在原位", systemImage: "delete.left")
+        }
+        .font(.system(size: 10.5))
+        .foregroundStyle(.secondary)
+        .labelStyle(TightLabelStyle())
+    }
+}
+
+private struct TightLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+                .frame(width: 14)
+            configuration.title
+        }
+    }
+}
