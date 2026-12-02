@@ -4,14 +4,36 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: Preferences
 
+    @State private var launchAtLogin = false
+    @State private var loginHint: String?
+
     /// 固定尺寸：让窗口控制器不用去猜 SwiftUI 的自适应高度，
     /// 也避免不同字号下内容被裁掉。
-    static let contentSize = CGSize(width: 480, height: 812)
+    static let contentSize = CGSize(width: 480, height: 878)
 
     var body: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 15) {
                 header
+
+                group("启动") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        toggleRow(
+                            title: "开机时自动启动",
+                            detail: "登录 macOS 后自动在菜单栏待命。系统会在「通用 → 登录项」里列出这一项，随时可以关掉。",
+                            isOn: $launchAtLogin
+                        )
+                        .onChange(of: launchAtLogin) { _, newValue in
+                            applyLaunchAtLogin(newValue)
+                        }
+                        if let loginHint {
+                            Text(loginHint)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
 
                 group("浮窗出现方式") {
                     VStack(alignment: .leading, spacing: 10) {
@@ -98,6 +120,33 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(width: Self.contentSize.width, height: Self.contentSize.height)
+        .onAppear { syncLaunchAtLogin() }
+    }
+
+    private func syncLaunchAtLogin() {
+        launchAtLogin = LaunchAtLogin.isEnabled
+        loginHint = launchHintText()
+    }
+
+    private func applyLaunchAtLogin(_ enabled: Bool) {
+        if let error = LaunchAtLogin.set(enabled) {
+            loginHint = error
+            // 失败就把开关拨回去，别让界面和系统状态不一致。
+            launchAtLogin = LaunchAtLogin.isEnabled
+            return
+        }
+        loginHint = launchHintText()
+    }
+
+    private func launchHintText() -> String? {
+        switch LaunchAtLogin.state {
+        case .requiresApproval:
+            return "已登记，但还需要在「系统设置 → 通用 → 登录项」里允许 simDrop。"
+        case .failed(let message):
+            return message
+        case .enabled, .disabled:
+            return nil
+        }
     }
 
     private var header: some View {

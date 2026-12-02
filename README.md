@@ -173,6 +173,9 @@ defaults delete io.github.xiangdongbu.simdrop shelfOriginY
 
 可调项：
 
+- **开机时自动启动**：默认关。用系统官方的 `SMAppService` 注册，
+  会出现在「系统设置 → 通用 → 登录项」里，随时可以在那儿关掉，
+  卸载应用时不会留下孤儿启动项。
 - **浮窗出现方式**：拖动即出现 / 仅手动调出
 - **展示方式**：网格 / 列表
   - 网格：图标 + 文件名，一行多个；
@@ -245,6 +248,8 @@ Tests/SimDropTests/          单元测试
 ./dist/simDrop.app/Contents/MacOS/simDrop --show       # 启动即显示空浮窗
 ./dist/simDrop.app/Contents/MacOS/simDrop --demo       # 预置几个系统应用查看布局
 ./dist/simDrop.app/Contents/MacOS/simDrop --selftest   # 跑一遍窗口编排自检后退出
+./dist/simDrop.app/Contents/MacOS/simDrop --login-test # 注册开机自启并打印状态
+./dist/simDrop.app/Contents/MacOS/simDrop --login-test off  # 注销
 ```
 
 ### 已知限制

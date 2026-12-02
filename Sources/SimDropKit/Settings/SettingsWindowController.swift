@@ -53,7 +53,10 @@ final class SettingsWindowController {
     }
 
     private func buildWindow() {
-        let size = SettingsView.contentSize
+        // 小屏幕上别让窗口高过屏幕；内容本身在 ScrollView 里，能滚动。
+        let available = (NSScreen.main?.visibleFrame.height ?? 900) - 60
+        let preferred = SettingsView.contentSize
+        let size = CGSize(width: preferred.width, height: min(preferred.height, available))
         let hosting = NSHostingView(rootView: SettingsView(settings: settings))
         hosting.frame = NSRect(origin: .zero, size: size)
 

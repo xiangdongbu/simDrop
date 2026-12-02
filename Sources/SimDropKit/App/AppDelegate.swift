@@ -58,6 +58,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         } else if CommandLine.arguments.contains("--settings") {
             settingsWindow.show()
+        } else if let index = CommandLine.arguments.firstIndex(of: "--login-test") {
+            let turnOff = CommandLine.arguments.count > index + 1
+                && CommandLine.arguments[index + 1] == "off"
+            let error = LaunchAtLogin.set(!turnOff)
+            NSLog("[probe] loginItem 目标=%@ 结果=%@ 状态=%@",
+                  turnOff ? "关闭" : "开启",
+                  error ?? "成功",
+                  String(describing: LaunchAtLogin.state))
+            print("LOGIN_TEST error=\(error ?? "nil") state=\(LaunchAtLogin.state)")
+            fflush(stdout)
+            NSApp.terminate(nil)
         } else if !settings.showMenuBarIcon {
             // 菜单栏没有图标，启动后必须给一个看得见的东西，
             // 否则用户会以为程序没起来（也没地方退出）。
