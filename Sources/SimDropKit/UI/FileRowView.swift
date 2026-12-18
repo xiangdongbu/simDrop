@@ -4,13 +4,30 @@ import AppKit
 ///
 /// 行高按 54pt 设计：图标 32pt，标题 12.5pt，副标题给出大小/类型。
 /// 比常见的 24/28pt 紧凑行更好点、也更好拖 —— 这也是用户明确要求的。
+///
+/// 多选行为与网格模式一致：拖任意一个选中项会整组拖出。
 final class FileRowView: NSView, NSDraggingSource {
     let entry: ShelfEntry
 
-    var onDragOutCompleted: ((ShelfEntry) -> Void)?
+    /// 拖拽成功落到目标后回调，参数为本次拖出的全部条目。
+    var onDragOutCompleted: (([ShelfEntry]) -> Void)?
     var onRemoveRequested: ((ShelfEntry) -> Void)?
     var onDragStateChange: ((Bool) -> Void)?
     var onTap: (() -> Void)?
+
+    /// 按下时回调（带修饰键和按下前是否已选中）。
+    var onPress: ((NSEvent.ModifierFlags, Bool) -> Void)?
+    /// 按下后没有发生拖动就松开时回调。
+    var onReleaseWithoutDrag: ((NSEvent.ModifierFlags, Bool) -> Void)?
+    /// 开始拖拽时返回本次要一起交出去的条目集合。
+    var dragItemsProvider: (() -> [ShelfEntry])?
+    /// 当前选中数量，用于右键菜单文案。
+    var selectionCountProvider: (() -> Int)?
+
+    /// 是否处于多选选中状态。
+    var isSelected: Bool = false {
+        didSet { if isSelected != oldValue { updateAppearance() } }
+    }
 
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
@@ -19,6 +36,9 @@ final class FileRowView: NSView, NSDraggingSource {
 
     private var mouseDownPoint: NSPoint?
     private var dragStarted = false
+    private var dragSuppressed = false
+    private var pressWasSelected = false
+    private var sessionEntries: [ShelfEntry] = []
     private var isHovered = false
 
     private let dragThreshold: CGFloat = 3
@@ -126,9 +146,18 @@ final class FileRowView: NSView, NSDraggingSource {
     }
 
     private func updateAppearance() {
-        layer?.backgroundColor = isHovered
-            ? NSColor.white.withAlphaComponent(0.10).cgColor
-            : NSColor.clear.cgColor
+        if isSelected {
+            layer?.backgroundColor = NSColor.controlAccentColor
+                .withAlphaComponent(isHovered ? 0.30 : 0.22).cgColor
+            layer?.borderWidth = 1.5
+            layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.9).cgColor
+        } else {
+            layer?.backgroundColor = isHovered
+                ? NSColor.white.withAlphaComponent(0.10).cgColor
+                : NSColor.clear.cgColor
+            layer?.borderWidth = 0
+            layer?.borderColor = nil
+        }
         removeButton.isHidden = !isHovered
     }
 
@@ -159,16 +188,20 @@ final class FileRowView: NSView, NSDraggingSource {
         updateAppearance()
     }
 
-    // MARK: - 拖拽
+    // MARK: - 点击与多选
 
     override func mouseDown(with event: NSEvent) {
         mouseDownPoint = convert(event.locationInWindow, from: nil)
         dragStarted = false
+        pressWasSelected = isSelected
+        dragSuppressed = event.modifierFlags.contains(.command)
+            || event.modifierFlags.contains(.shift)
+        onPress?(event.modifierFlags, pressWasSelected)
         onTap?()
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard !dragStarted, let start = mouseDownPoint else { return }
+        guard !dragStarted, !dragSuppressed, let start = mouseDownPoint else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard hypot(point.x - start.x, point.y - start.y) >= dragThreshold else { return }
         dragStarted = true
@@ -177,17 +210,38 @@ final class FileRowView: NSView, NSDraggingSource {
 
     override func mouseUp(with event: NSEvent) {
         mouseDownPoint = nil
+        let dragged = dragStarted
         dragStarted = false
+        dragSuppressed = false
+        guard !dragged else { return }
+        onReleaseWithoutDrag?(event.modifierFlags, pressWasSelected)
     }
 
+    // MARK: - 拖拽
+
     private func beginFileDrag(with event: NSEvent, at point: NSPoint) {
-        let draggingItem = NSDraggingItem(pasteboardWriter: entry.url as NSURL)
+        let entries = dragItemsProvider?() ?? [entry]
+        let payload = entries.isEmpty ? [entry] : entries
+        sessionEntries = payload
+
         let side: CGFloat = ShelfLayout.listIconSide
-        draggingItem.setDraggingFrame(
-            NSRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side),
-            contents: entry.icon
-        )
-        let session = beginDraggingSession(with: [draggingItem], event: event, source: self)
+        var draggingItems: [NSDraggingItem] = []
+        for (index, item) in payload.enumerated() {
+            let draggingItem = NSDraggingItem(pasteboardWriter: item.url as NSURL)
+            let step = CGFloat(min(index, 5)) * 6
+            draggingItem.setDraggingFrame(
+                NSRect(
+                    x: point.x - side / 2 + step,
+                    y: point.y - side / 2 - step,
+                    width: side,
+                    height: side
+                ),
+                contents: item.icon
+            )
+            draggingItems.append(draggingItem)
+        }
+
+        let session = beginDraggingSession(with: draggingItems, event: event, source: self)
         session.animatesToStartingPositionsOnCancelOrFail = true
         onDragStateChange?(true)
     }
@@ -198,8 +252,10 @@ final class FileRowView: NSView, NSDraggingSource {
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
         onDragStateChange?(false)
+        let dragged = sessionEntries
+        sessionEntries = []
         guard operation != [] else { return }
-        onDragOutCompleted?(entry)
+        onDragOutCompleted?(dragged)
     }
 
     @objc private func handleRemove() {
@@ -212,7 +268,11 @@ final class FileRowView: NSView, NSDraggingSource {
         reveal.target = self
         menu.addItem(reveal)
 
-        let remove = NSMenuItem(title: "从暂存区移除", action: #selector(handleRemove), keyEquivalent: "")
+        let count = selectionCountProvider?() ?? 1
+        let title = isSelected && count > 1
+            ? "从暂存区移除所选（\(count) 项）"
+            : "从暂存区移除"
+        let remove = NSMenuItem(title: title, action: #selector(handleRemove), keyEquivalent: "")
         remove.target = self
         menu.addItem(remove)
         return menu

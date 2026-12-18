@@ -118,6 +118,7 @@ final class ShelfWindowController {
         guard panel.isVisible else { return }
         cancelAutoClose()
         removeKeyMonitor()
+        model.clearSelection()
         panel.orderOut(nil)
         panel.alphaValue = 1
         onVisibilityChange?(false)
@@ -281,13 +282,35 @@ final class ShelfWindowController {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.panel.isVisible else { return event }
-            // Esc 或 ⌘W：关闭浮窗。
-            if event.keyCode == 53 {
-                self.dismiss()
+            let flags = event.modifierFlags
+            let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
+
+            // ⌘A：全选，紧接着拖任意一项即可整组拖出。
+            if flags.contains(.command), chars == "a" {
+                self.model.selectAll()
                 return nil
             }
-            let isCommandW = event.modifierFlags.contains(.command)
-                && event.charactersIgnoringModifiers?.lowercased() == "w"
+
+            // Esc：有选区时先取消选择，没有选区再关闭浮窗。
+            if event.keyCode == 53 {
+                if !self.model.selectedIDs.isEmpty {
+                    self.model.clearSelection()
+                } else {
+                    self.dismiss()
+                }
+                return nil
+            }
+
+            // Delete / ⌫：把选中的项从暂存区移除（不会删除原文件）。
+            if event.keyCode == 51 || event.keyCode == 117 {
+                if !self.model.selectedIDs.isEmpty {
+                    self.model.remove(self.model.selectedIDs)
+                    return nil
+                }
+                return event
+            }
+
+            let isCommandW = flags.contains(.command) && chars == "w"
             if isCommandW {
                 self.dismiss()
                 return nil

@@ -38,11 +38,20 @@ final class ShelfMetricsTests: XCTestCase {
         ShelfLayout.metrics(style: style, width: width, panelHeight: height)
     }
 
-    /// 网格列数随宽度自适应：窄了 2 列，宽了 4 列。
+    /// 网格列数随宽度自适应：最窄 240 时退成 1 列，宽了 4 列。
     func testGridColumnsAdaptToWidth() {
+        XCTAssertEqual(metrics(.grid, width: 240).columns, 1)
         XCTAssertEqual(metrics(.grid, width: 320).columns, 2)
         XCTAssertEqual(metrics(.grid, width: 364).columns, 3)
         XCTAssertEqual(metrics(.grid, width: 520).columns, 4)
+    }
+
+    func testMinWidthAllowsNarrowShelf() {
+        XCTAssertLessThanOrEqual(ShelfLayout.minWidth, 260)
+        XCTAssertEqual(
+            ShelfLayout.metrics(style: .grid, width: 150, panelHeight: 420).width,
+            ShelfLayout.minWidth
+        )
     }
 
     func testListUsesSingleColumn() {
@@ -189,6 +198,82 @@ final class ShelfModelTests: XCTestCase {
         XCTAssertTrue(model.isDraggingOut)
         model.setDraggingOut(false)
         XCTAssertFalse(model.isDraggingOut)
+    }
+
+    // MARK: - 多选
+
+    func testToggleSelection() throws {
+        let model = ShelfModel()
+        model.accept([try makeFile("a.txt"), try makeFile("b.txt")])
+        let a = model.entries[0].id
+        let b = model.entries[1].id
+
+        model.toggleSelection(a)
+        XCTAssertEqual(model.selectedIDs, [a])
+        model.toggleSelection(b)
+        XCTAssertEqual(model.selectedIDs, [a, b])
+        model.toggleSelection(a)
+        XCTAssertEqual(model.selectedIDs, [b])
+    }
+
+    func testExtendSelectionUsesAnchor() throws {
+        let model = ShelfModel()
+        model.accept([
+            try makeFile("a.txt"), try makeFile("b.txt"),
+            try makeFile("c.txt"), try makeFile("d.txt")
+        ])
+        let ids = model.entries.map(\.id)
+
+        model.selectOnly(ids[1])
+        model.extendSelection(to: ids[3])
+        XCTAssertEqual(model.selectedIDs, [ids[1], ids[2], ids[3]])
+
+        // 再 ⇧ 点到锚点另一侧：锚点仍是 b，选区收窄成 b..a。
+        model.extendSelection(to: ids[0])
+        XCTAssertEqual(model.selectedIDs, [ids[0], ids[1]])
+    }
+
+    func testSelectAllAndClearSelection() throws {
+        let model = ShelfModel()
+        model.accept([try makeFile("a.txt"), try makeFile("b.txt")])
+        model.selectAll()
+        XCTAssertEqual(model.selectedIDs.count, 2)
+        model.clearSelection()
+        XCTAssertTrue(model.selectedIDs.isEmpty)
+    }
+
+    /// 拖拽载荷：选中项整组拖出，未选中项只拖自己。
+    func testDragPayloadReturnsWholeSelectionOnlyForSelectedEntry() throws {
+        let model = ShelfModel()
+        model.accept([try makeFile("a.txt"), try makeFile("b.txt"), try makeFile("c.txt")])
+        let a = model.entries[0]
+        let b = model.entries[1]
+        let c = model.entries[2]
+
+        model.selectOnly(a.id)
+        model.toggleSelection(b.id)
+
+        XCTAssertEqual(model.dragPayload(for: a).map(\.id), [a.id, b.id])
+        XCTAssertEqual(model.dragPayload(for: c).map(\.id), [c.id])
+    }
+
+    /// 移除后选区自动收缩，不会留下指向已删条目的 id。
+    func testRemovalPrunesSelection() throws {
+        let model = ShelfModel()
+        model.accept([try makeFile("a.txt"), try makeFile("b.txt"), try makeFile("c.txt")])
+        let ids = model.entries.map(\.id)
+        model.selectAll()
+
+        model.remove([ids[0], ids[2]])
+        XCTAssertEqual(model.selectedIDs, [ids[1]])
+    }
+
+    func testClearEmptySelection() throws {
+        let model = ShelfModel()
+        model.accept([try makeFile("a.txt")])
+        model.selectAll()
+        model.clear()
+        XCTAssertTrue(model.selectedIDs.isEmpty)
     }
 }
 

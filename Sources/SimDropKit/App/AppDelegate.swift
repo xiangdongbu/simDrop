@@ -46,6 +46,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 调试用：`--show` 启动时立刻展示空浮窗；`--demo` 额外预置几个系统应用。
         if CommandLine.arguments.contains("--demo") {
             model.accept(Self.demoURLs)
+            // `--demo-select`：预选前两项，方便预览多选高亮。
+            if CommandLine.arguments.contains("--demo-select"), model.entries.count >= 2 {
+                model.selectOnly(model.entries[0].id)
+                model.toggleSelection(model.entries[1].id)
+            }
             shelf.present()
         } else if CommandLine.arguments.contains("--show") {
             shelf.present()

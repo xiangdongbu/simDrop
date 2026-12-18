@@ -42,7 +42,17 @@ final class ShelfModel: ObservableObject {
     /// 拖入高亮状态。
     @Published var isDropTargeted = false
 
+    /// 多选中的条目。⌘ 点击切换、⇧ 点击连选、⌘A 全选；拖任意一个选中项会整组拖出。
+    @Published private(set) var selectedIDs: Set<UUID> = []
+
+    /// ⇧ 连选的起点。
+    private var selectionAnchorID: UUID?
+
     var isEmpty: Bool { entries.isEmpty }
+
+    var selectedEntries: [ShelfEntry] {
+        entries.filter { selectedIDs.contains($0.id) }
+    }
 
     /// 内容变化的轻量回调，供窗口控制器调整尺寸 / 触发自动关闭判断。
     var onContentChange: (() -> Void)?
@@ -66,6 +76,7 @@ final class ShelfModel: ObservableObject {
         guard !ids.isEmpty else { return }
         let before = entries.count
         entries.removeAll { ids.contains($0.id) }
+        pruneSelection()
         if entries.count != before { notifyChange() }
     }
 
@@ -76,7 +87,68 @@ final class ShelfModel: ObservableObject {
     func clear() {
         guard !entries.isEmpty else { return }
         entries.removeAll()
+        clearSelection()
         notifyChange()
+    }
+
+    // MARK: - 多选
+
+    /// 普通点击：只选中这一个。
+    func selectOnly(_ id: UUID) {
+        guard entries.contains(where: { $0.id == id }) else { return }
+        selectionAnchorID = id
+        if selectedIDs != [id] { selectedIDs = [id] }
+    }
+
+    /// ⌘ 点击：切换单个条目的选中状态。
+    func toggleSelection(_ id: UUID) {
+        guard entries.contains(where: { $0.id == id }) else { return }
+        selectionAnchorID = id
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+        } else {
+            selectedIDs.insert(id)
+        }
+    }
+
+    /// ⇧ 点击：从锚点连选到目标。
+    func extendSelection(to id: UUID) {
+        guard let anchor = selectionAnchorID,
+              let from = entries.firstIndex(where: { $0.id == anchor }),
+              let to = entries.firstIndex(where: { $0.id == id }) else {
+            selectOnly(id)
+            return
+        }
+        let range = min(from, to)...max(from, to)
+        selectedIDs = Set(entries[range].map(\.id))
+    }
+
+    /// ⌘A：全选。
+    func selectAll() {
+        guard !entries.isEmpty else { return }
+        selectedIDs = Set(entries.map(\.id))
+        selectionAnchorID = entries.first?.id
+    }
+
+    func clearSelection() {
+        if !selectedIDs.isEmpty { selectedIDs = [] }
+        selectionAnchorID = nil
+    }
+
+    /// 拖拽某条目时真正要交出去的内容：条目在选区内 → 整个选区；否则只有它自己。
+    func dragPayload(for entry: ShelfEntry) -> [ShelfEntry] {
+        guard selectedIDs.contains(entry.id) else { return [entry] }
+        let selected = selectedEntries
+        return selected.isEmpty ? [entry] : selected
+    }
+
+    private func pruneSelection() {
+        let alive = Set(entries.map(\.id))
+        let pruned = selectedIDs.intersection(alive)
+        if pruned != selectedIDs { selectedIDs = pruned }
+        if let anchor = selectionAnchorID, !alive.contains(anchor) {
+            selectionAnchorID = nil
+        }
     }
 
     func setDraggingOut(_ dragging: Bool) {

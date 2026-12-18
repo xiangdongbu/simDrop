@@ -26,7 +26,7 @@ enum ShelfDisplayStyle: String, CaseIterable, Identifiable {
 /// 尺寸基准常量。具体数值由 `ShelfMetrics` 按用户设置算出来。
 enum ShelfLayout {
     // 可配置范围
-    static let minWidth: CGFloat = 320
+    static let minWidth: CGFloat = 240
     static let maxWidth: CGFloat = 520
     static let defaultWidth: CGFloat = 364
     static let minPanelHeight: CGFloat = 240
@@ -81,12 +81,12 @@ struct ShelfMetrics {
         max(80, panelHeight - ShelfLayout.headerHeight - 1 - ShelfLayout.footerHeight)
     }
 
-    /// 网格列数随宽度自适应，最少 2 列。
+    /// 网格列数随宽度自适应：窄到 240 时退成 1 列，最宽 520 时 4 列。
     var columns: Int {
         guard style == .grid else { return 1 }
         let usable = contentWidth + ShelfLayout.tileSpacing
         let unit = ShelfLayout.tileWidth + ShelfLayout.tileSpacing
-        return max(2, min(Int(usable / unit), 6))
+        return max(1, min(Int(usable / unit), 6))
     }
 
     var rowHeight: CGFloat {
